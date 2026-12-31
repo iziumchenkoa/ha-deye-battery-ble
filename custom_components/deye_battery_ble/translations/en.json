@@ -1,0 +1,72 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Deye battery",
+        "description": "Choose the battery. Its name is BAT followed by the serial number on the sticker. Close the Deye app on nearby phones first.",
+        "data": {
+          "address": "Battery"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The battery did not answer. Close the Deye app, move the Bluetooth adapter closer and try again."
+    },
+    "abort": {
+      "already_configured": "This battery is already added.",
+      "already_in_progress": "This battery is already being added.",
+      "no_devices_found": "No Deye battery is in Bluetooth range.",
+      "not_supported": "This device is not a supported Deye battery."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "soc": {
+        "name": "Charge"
+      },
+      "voltage": {
+        "name": "Voltage"
+      },
+      "current": {
+        "name": "Current"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "soh": {
+        "name": "State of health"
+      },
+      "cycles": {
+        "name": "Cycles"
+      },
+      "cell_temperature_max": {
+        "name": "Highest cell temperature"
+      },
+      "cell_temperature_min": {
+        "name": "Lowest cell temperature"
+      },
+      "mos_temperature": {
+        "name": "MOSFET temperature"
+      },
+      "charge_limit": {
+        "name": "Charge current limit"
+      },
+      "discharge_limit": {
+        "name": "Discharge current limit"
+      },
+      "cell_voltage_max": {
+        "name": "Highest cell voltage"
+      },
+      "cell_voltage_min": {
+        "name": "Lowest cell voltage"
+      },
+      "cell_voltage_delta": {
+        "name": "Cell voltage difference"
+      },
+      "cell": {
+        "name": "Cell {number}"
+      }
+    }
+  }
+}

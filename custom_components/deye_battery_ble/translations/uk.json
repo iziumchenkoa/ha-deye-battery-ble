@@ -1,0 +1,72 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Батарея Deye",
+        "description": "Виберіть батарею. Її назва складається з BAT і серійного номера з наклейки. Спершу закрийте застосунок Deye на телефонах поруч.",
+        "data": {
+          "address": "Батарея"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Батарея не відповіла. Закрийте застосунок Deye, перемістіть адаптер Bluetooth ближче й спробуйте ще раз."
+    },
+    "abort": {
+      "already_configured": "Цю батарею вже додано.",
+      "already_in_progress": "Цю батарею вже додають.",
+      "no_devices_found": "Поруч немає батареї Deye з увімкненим Bluetooth.",
+      "not_supported": "Цей пристрій не є підтримуваною батареєю Deye."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "soc": {
+        "name": "Заряд"
+      },
+      "voltage": {
+        "name": "Напруга"
+      },
+      "current": {
+        "name": "Струм"
+      },
+      "power": {
+        "name": "Потужність"
+      },
+      "soh": {
+        "name": "Стан батареї"
+      },
+      "cycles": {
+        "name": "Цикли"
+      },
+      "cell_temperature_max": {
+        "name": "Найвища температура комірок"
+      },
+      "cell_temperature_min": {
+        "name": "Найнижча температура комірок"
+      },
+      "mos_temperature": {
+        "name": "Температура MOSFET"
+      },
+      "charge_limit": {
+        "name": "Дозволений струм заряду"
+      },
+      "discharge_limit": {
+        "name": "Дозволений струм розряду"
+      },
+      "cell_voltage_max": {
+        "name": "Найвища напруга комірки"
+      },
+      "cell_voltage_min": {
+        "name": "Найнижча напруга комірки"
+      },
+      "cell_voltage_delta": {
+        "name": "Різниця напруги комірок"
+      },
+      "cell": {
+        "name": "Комірка {number}"
+      }
+    }
+  }
+}
