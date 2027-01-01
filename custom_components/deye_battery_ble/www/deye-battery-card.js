@@ -11,8 +11,7 @@ const TEXT = {
     offline: "No connection",
     missing: "No Deye battery found. Add the Deye Battery BLE integration first.",
     cells: "Cells",
-    short: "3 V + millivolts",
-    full: "volts",
+    unit: "Voltage, V",
     cell: "Cell",
     delta: "Difference",
     mv: "mV",
@@ -35,8 +34,7 @@ const TEXT = {
     offline: "Немає зв'язку",
     missing: "Батарею Deye не знайдено. Спершу додайте інтеграцію Deye Battery BLE.",
     cells: "Комірки",
-    short: "3 В + мілівольти",
-    full: "вольти",
+    unit: "Напруга, В",
     cell: "Комірка",
     delta: "Різниця",
     mv: "мВ",
@@ -133,8 +131,7 @@ const STYLE = `
   .cell { display: flex; flex-direction: column; align-items: center; text-align: center; }
   .cell::before { content: ""; width: 14px; height: 4px; border-radius: 2px 2px 0 0; background: var(--metal); }
   .cell span { display: block; width: 100%; box-sizing: border-box; border-radius: 6px; padding: 5px 0; font-size: 12px; line-height: 15px; }
-  .cell b { display: block; font-size: 13px; line-height: 17px; font-weight: 600; }
-  .cells.full b { font-size: 12px; }
+  .cell b { display: block; font-size: 12px; line-height: 17px; font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button { border-radius: 13px; }
   .facts {
@@ -144,7 +141,10 @@ const STYLE = `
   .facts span { display: block; font-size: 12px; color: var(--secondary-text-color); }
   .facts b { font-size: 15px; font-weight: 500; white-space: nowrap; }
   .empty { padding: 16px; }
-  @container (max-width: 300px) {
+  @container (min-width: 380px) {
+    .cell b { font-size: 13px; }
+  }
+  @container (max-width: 320px) {
     .cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -307,15 +307,12 @@ class DeyeBatteryCard extends HTMLElement {
       if (!Number.isFinite(value)) return "off";
       return i === high ? "high" : i === low ? "low" : "good";
     });
-    // "319" means 3.319 V. Outside 3.000-3.999 V that would mislead, so show it all.
-    const short = known.every((value) => value >= 3 && value < 3.9995);
     const number = (i) => Number(keys[i].slice(5));
 
     const cells = keys.map((key, i) => {
       const full = this._format(volts[i], 3);
-      const value = short && Number.isFinite(volts[i]) ? full.slice(2) : full;
       const label = `${words.cell} ${number(i)}: ${full} ${words.v}`;
-      return this._button(key, `cell ${tones[i]}`, label, `<span>${number(i)}<b>${value}</b></span>`);
+      return this._button(key, `cell ${tones[i]}`, label, `<span>${number(i)}<b>${full}</b></span>`);
     });
     const badge = (i, cls, mark) =>
       this._button(keys[i], "", "", `<span class="chip ${cls}">${mark} №${number(i)} · ${this._format(volts[i], 3)}</span>`);
@@ -353,8 +350,8 @@ class DeyeBatteryCard extends HTMLElement {
           <div class="bar"><div style="width: ${percent}%"></div></div>
         </div>
         <div>
-          <div class="row label"><b>${words.cells}</b><span class="muted">${short ? words.short : words.full}</span></div>
-          <div class="cells${short ? "" : " full"}">${cells.join("")}</div>
+          <div class="row label"><b>${words.cells}</b><span class="muted">${words.unit}</span></div>
+          <div class="cells">${cells.join("")}</div>
         </div>
         <div class="chips">
           ${differ ? badge(high, "high", "▲") + badge(low, "low", "▼") : ""}
