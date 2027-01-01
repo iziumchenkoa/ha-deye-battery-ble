@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
@@ -19,13 +19,17 @@ from custom_components.deye_battery_ble.protocol import ProtocolError
 from .fake import ADDRESS, NAME, FakeClient
 
 BASE = "custom_components.deye_battery_ble"
+FOLDER = Path(__file__).parent.parent / BASE.replace(".", "/")
 INFO = SimpleNamespace(address=ADDRESS, name=NAME)
 
 
 @pytest.fixture(autouse=True)
 def battery(hass, enable_custom_integrations):
     """Put a fake battery in range, without a real Bluetooth adapter."""
-    hass.config.components.update({"bluetooth", "bluetooth_adapters"})
+    hass.config.components.update(
+        {"bluetooth", "bluetooth_adapters", "frontend", "http"}
+    )
+    hass.http = SimpleNamespace(async_register_static_paths=AsyncMock())
     clients = []
 
     async def connect(*args, **kwargs):
@@ -36,9 +40,10 @@ def battery(hass, enable_custom_integrations):
         patch(f"{BASE}.coordinator.async_ble_device_from_address", return_value=INFO),
         patch(f"{BASE}.coordinator.establish_connection", connect),
         patch(f"{BASE}.config_flow.async_discovered_service_info", return_value=[INFO]),
+        patch(f"{BASE}.add_extra_js_url") as add_card,
         patch("homeassistant.setup.async_process_deps_reqs"),
     ):
-        yield clients
+        yield SimpleNamespace(clients=clients, add_card=add_card)
 
 
 async def _setup(hass):
@@ -58,11 +63,19 @@ async def test_sensors(hass, battery):
     assert states["Deye Battery Charge"].state == "57.4"
     assert states["Deye Battery Power"].state == "-632"
     assert states["Deye Battery Cell 16"].state == "3.297"
-    assert all(client.disconnected for client in battery)
+    assert all(client.disconnected for client in battery.clients)
     report = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
     assert NAME[3:] not in report
     assert ADDRESS not in report
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_card_is_served(hass, battery):
+    await _setup(hass)
+    (path,) = hass.http.async_register_static_paths.await_args.args[0]
+    assert Path(path.path).is_file()
+    version = json.loads((FOLDER / "manifest.json").read_text())["version"]
+    battery.add_card.assert_called_once_with(hass, f"{path.url_path}?v={version}")
 
 
 async def test_keeps_values_for_a_few_missed_polls(hass):
@@ -107,6 +120,6 @@ def test_translations_have_the_same_keys():
             return {path}
         return {k for name, sub in node.items() for k in keys(sub, f"{path}/{name}")}
 
-    folder = Path(__file__).parent.parent / BASE.replace(".", "/") / "translations"
+    folder = FOLDER / "translations"
     en, uk = (json.loads((folder / f"{x}.json").read_text()) for x in ("en", "uk"))
     assert keys(en) == keys(uk)

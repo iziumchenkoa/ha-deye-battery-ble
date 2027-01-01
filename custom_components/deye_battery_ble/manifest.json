@@ -4,11 +4,11 @@
   "bluetooth": [{ "local_name": "BAT*", "connectable": true }],
   "codeowners": ["@iziumchenkoa"],
   "config_flow": true,
-  "dependencies": ["bluetooth_adapters"],
+  "dependencies": ["bluetooth_adapters", "frontend", "http"],
   "documentation": "https://github.com/iziumchenkoa/ha-deye-battery-ble",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/iziumchenkoa/ha-deye-battery-ble/issues",
   "requirements": [],
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

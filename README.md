@@ -23,6 +23,26 @@ Every 30 seconds:
 
 Current and power are **positive while charging** and negative while discharging.
 
+## Dashboard card
+
+<img src="docs/card-en.png" width="390" alt="Battery card with the charge, the power and the voltage of 16 cells">
+
+The card comes with the integration, there is nothing else to install. Edit a dashboard,
+select **Add card** and pick **Deye Battery Card**. In YAML:
+
+```yaml
+type: custom:deye-battery-card
+name: My battery # optional
+device_id: 0123456789abcdef # optional, only needed with several batteries
+```
+
+- The highest cell is blue and the lowest is orange.
+- The difference between the cells is green below 50 mV, orange from 50 mV and red from
+  150 mV. These limits are only a visual hint, not a rule from Deye.
+- Select a cell or a value to see its history.
+
+If the card is missing right after an update, reload the page.
+
 ## Supported batteries
 
 | Battery | Status |
