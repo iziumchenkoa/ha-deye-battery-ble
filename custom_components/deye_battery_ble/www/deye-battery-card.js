@@ -23,6 +23,7 @@ const TEXT = {
     cycles: "Cycles",
     device: "Battery",
     label: "Name",
+    animation: "Animate while charging and discharging",
   },
   uk: {
     name: "Картка батареї Deye",
@@ -46,6 +47,7 @@ const TEXT = {
     cycles: "Цикли",
     device: "Батарея",
     label: "Назва",
+    animation: "Анімація під час заряджання й розряджання",
   },
 };
 
@@ -54,6 +56,8 @@ const IDLE_WATTS = 20;
 // Difference between the cells, in millivolts, from which the badge changes colour.
 const DELTA_WARNING = 50;
 const DELTA_ALERT = 150;
+// One animation cycle in seconds: the more power, the faster it moves.
+const pace = (watts) => (watts < 1000 ? 2.4 : watts < 3000 ? 1.6 : 1);
 const SCALE = { mV: 0.001, µV: 1e-6, kV: 1000, kW: 1000, MW: 1e6, mW: 0.001 };
 
 const text = (hass) =>
@@ -99,7 +103,7 @@ const STYLE = `
   .scene > svg { position: absolute; right: 0; top: 0; width: 120px; height: 112px; }
   .head { position: absolute; inset: 0 110px 14px 14px; display: flex; gap: 12px; align-items: center; }
   .icon {
-    flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+    position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
     background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--state-ink);
   }
   .title { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
@@ -124,11 +128,11 @@ const STYLE = `
   .power { font-size: 15px; font-weight: 500; }
   .muted, small { color: var(--secondary-text-color); }
   .bar { height: 5px; border-radius: 3px; background: var(--off-bg); margin-top: 6px; overflow: hidden; }
-  .bar div { height: 100%; border-radius: 3px; background: var(--good); }
+  .bar > div { height: 100%; border-radius: 3px; background: var(--good); overflow: hidden; }
   .label { font-size: 13px; margin-bottom: 8px; }
   .label b { font-weight: 500; }
   .cells { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px 5px; }
-  .cell { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .cell { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
   .cell::before { content: ""; width: 14px; height: 4px; border-radius: 2px 2px 0 0; background: var(--metal); }
   .cell span { display: block; width: 100%; box-sizing: border-box; border-radius: 6px; padding: 5px 0; font-size: 12px; line-height: 15px; }
   .cell b { display: block; font-size: 12px; line-height: 17px; font-weight: 600; }
@@ -141,6 +145,41 @@ const STYLE = `
   .facts span { display: block; font-size: 12px; color: var(--secondary-text-color); }
   .facts b { font-size: 15px; font-weight: 500; white-space: nowrap; }
   .empty { padding: 16px; }
+  /* Movement. --t keeps the phase when new values redraw the card, --i is the cell. */
+  .flow, .shine, .pulse { display: none; }
+  .wave { fill: rgba(255, 255, 255, 0.65); opacity: 0; }
+  .moving { --step: calc(var(--pace) / 16); --start: calc(var(--t) * -1ms); }
+  .charging { --glow: #5fd06a; --way: normal; }
+  .discharging { --glow: #58a8ff; --way: reverse; }
+  .moving .flow {
+    display: block; stroke: var(--glow); animation: flow calc(var(--pace) / 2) linear var(--start) infinite var(--way);
+  }
+  .moving .shine {
+    display: block; width: 40%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+    animation: shine var(--pace) linear var(--start) infinite var(--way);
+  }
+  .moving .pulse {
+    display: block; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--glow);
+    animation: pulse var(--pace) ease-out var(--start) infinite;
+  }
+  .moving .wave, .moving .cell::after {
+    animation: wave var(--pace) linear calc(var(--start) + var(--i) * var(--step)) infinite var(--way);
+  }
+  .moving.discharging .wave, .moving.discharging .cell::after {
+    animation-delay: calc(var(--start) - var(--i) * var(--step));
+  }
+  .moving .cell::after {
+    content: ""; position: absolute; top: 0; width: 14px; height: 4px;
+    border-radius: 2px 2px 0 0; background: var(--glow); opacity: 0;
+  }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @keyframes pulse { from { transform: scale(1); opacity: 0.9; } 80%, to { transform: scale(1.35); opacity: 0; } }
+  @keyframes wave { 0% { opacity: 1; } 45%, 90% { opacity: 0; } 100% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .moving .flow, .moving .shine, .moving .pulse, .moving .wave, .moving .cell::after { display: none; animation: none; }
+  }
   @container (min-width: 380px) {
     .cell b { font-size: 13px; }
   }
@@ -165,8 +204,10 @@ class DeyeBatteryCard extends HTMLElement {
       schema: [
         { name: "device_id", selector: { device: { integration: DOMAIN } } },
         { name: "name", selector: { text: {} } },
+        { name: "animation", default: true, selector: { boolean: {} } },
       ],
-      computeLabel: (field) => (field.name === "name" ? words.label : words.device),
+      computeLabel: (field) =>
+        ({ name: words.label, device_id: words.device, animation: words.animation })[field.name],
     };
   }
 
@@ -259,11 +300,11 @@ class DeyeBatteryCard extends HTMLElement {
   }
 
   /** A button that opens the history of a sensor. */
-  _button(key, cls, label, content) {
+  _button(key, cls, label, content, style = "") {
     const id = this._ids[key];
     if (!id) return `<div class="${cls}">${content}</div>`;
     const aria = label ? ` aria-label="${escape(label)}"` : "";
-    return `<button type="button" class="${cls}" data-id="${escape(id)}"${aria}>${content}</button>`;
+    return `<button type="button" class="${cls}" data-id="${escape(id)}"${aria}${style && ` style="${style}"`}>${content}</button>`;
   }
 
   _render() {
@@ -312,7 +353,7 @@ class DeyeBatteryCard extends HTMLElement {
     const cells = keys.map((key, i) => {
       const full = this._format(volts[i], 3);
       const label = `${words.cell} ${number(i)}: ${full} ${words.v}`;
-      return this._button(key, `cell ${tones[i]}`, label, `<span>${number(i)}<b>${full}</b></span>`);
+      return this._button(key, `cell ${tones[i]}`, label, `<span>${number(i)}<b>${full}</b></span>`, `--i: ${i}`);
     });
     const badge = (i, cls, mark) =>
       this._button(keys[i], "", "", `<span class="chip ${cls}">${mark} №${number(i)} · ${this._format(volts[i], 3)}</span>`);
@@ -328,11 +369,17 @@ class DeyeBatteryCard extends HTMLElement {
       this._button(key, "", "", `<span>${label}</span><b>${value}</b>`);
     const percent = Number.isFinite(soc) ? Math.min(100, Math.max(0, soc)) : 0;
 
-    return `
+    const moves = (state === "charging" || state === "discharging") && this._config.animation !== false;
+    const motion = moves
+      ? `class="moving ${state}" style="--pace: ${pace(Math.abs(power))}s; --t: ${Math.round(performance.now())}"`
+      : "";
+
+    return `<div ${motion}>
       <div class="scene">
         ${this._scene(tones, this._format(soc, 0))}
         <div class="head">
           <div class="icon ${tone}" style="color: var(--ink)">
+            <span class="pulse"></span>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
           </div>
           <div class="title">
@@ -347,7 +394,7 @@ class DeyeBatteryCard extends HTMLElement {
             ${this._button("soc", "soc", "", `${this._format(soc, 0)}<small> %</small>`)}
             ${this._button("power", "power", "", unit(this._format(power, 0, true), words.w))}
           </div>
-          <div class="bar"><div style="width: ${percent}%"></div></div>
+          <div class="bar"><div style="width: ${percent}%"><div class="shine"></div></div></div>
         </div>
         <div>
           <div class="row label"><b>${words.cells}</b><span class="muted">${words.unit}</span></div>
@@ -363,17 +410,21 @@ class DeyeBatteryCard extends HTMLElement {
           ${fact("soh", words.soh, unit(this._format(this._value("soh"), 0), "%"))}
           ${fact("cycles", words.cycles, this._format(this._value("cycles"), 0))}
         </div>
-      </div>`;
+      </div>
+    </div>`;
   }
 
   _scene(tones, soc) {
     const colour = { good: "--good", high: "--high", low: "--low", off: "--metal" };
-    const bars = tones.map((tone, i) =>
-      `<rect x="${307 + (i % 8) * 6}" y="${48 + Math.floor(i / 8) * 20}" width="4" height="15" rx="1" style="fill: var(${colour[tone]})"/>`
-    );
+    const bars = tones.map((tone, i) => {
+      const box = `x="${307 + (i % 8) * 6}" y="${48 + Math.floor(i / 8) * 20}" width="4" height="15" rx="1"`;
+      const light = `<rect class="wave" ${box} style="--i: ${i}"/>`;
+      return `<rect ${box} style="fill: var(${colour[tone]})"/>${light}`;
+    });
     const screen = soc === "—" ? "--" : `${soc}%`;
     return `<svg aria-hidden="true" viewBox="268 0 120 112">
       <path d="M300 34h-22V0" fill="none" style="stroke: var(--metal)" stroke-width="4"/>
+      <path class="flow" d="M278 0V34H300" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13.9"/>
       <path d="M318 98h66l4 4h-74z" style="fill: var(--edge)"/><rect x="368" y="14" width="8" height="84" style="fill: var(--shade)"/>
       <rect x="298" y="10" width="72" height="88" rx="6" style="fill: var(--unit)"/>
       <path d="M362 10h2a6 6 0 0 1 6 6v76a6 6 0 0 1-6 6h-2z" style="fill: var(--side)"/>

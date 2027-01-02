@@ -34,11 +34,15 @@ select **Add card** and pick **Deye Battery Card**. In YAML:
 type: custom:deye-battery-card
 name: My battery # optional
 device_id: 0123456789abcdef # optional, only needed with several batteries
+animation: false # optional, turns the movement off
 ```
 
 - The highest cell is blue and the lowest is orange.
 - The difference between the cells is green below 50 mV, orange from 50 mV and red from
   150 mV. These limits are only a visual hint, not a rule from Deye.
+- While charging, light runs along the cable into the battery. While discharging it runs
+  out. It moves faster from 1 kW and again from 3 kW, and stops if your device asks for
+  reduced motion.
 - Select a cell or a value to see its history.
 
 If the card is missing right after an update, reload the page.
